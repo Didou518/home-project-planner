@@ -113,8 +113,9 @@ export const getProperties = async () => {
 
 	// Pas de filtre owner_id : la RLS renvoie les biens accessibles
 	// (propriétaire OU membre OU même foyer). Cf migration household_sharing.
+	// Vue enrichie (nb projets, budget, dépensé) pour les cartes de la liste.
 	const { data, error } = await supabase
-		.from('properties')
+		.from('property_overview')
 		.select('*')
 		.order('created_at', { ascending: false });
 
@@ -199,8 +200,9 @@ export const deleteProperty = async (id: string) => {
  * @throws {Error} Si une erreur survient
  */
 export const getProjects = async (propertyId: string) => {
+	// Vue enrichie (avancement + dépensé) pour afficher les stats sur les cartes.
 	const { data, error } = await supabase
-		.from('projects')
+		.from('project_overview')
 		.select('*')
 		.eq('property_id', propertyId)
 		.order('created_at', { ascending: false });
@@ -399,8 +401,7 @@ export const deleteProjectExpense = async (id: string) => {
  */
 const FILES_BUCKET = 'project-files';
 
-const slugifyFileName = (name: string) =>
-	name.replace(/[^a-zA-Z0-9._-]/g, '_');
+const slugifyFileName = (name: string) => name.replace(/[^a-zA-Z0-9._-]/g, '_');
 
 /**
  * Récupère les fichiers d'un projet (métadonnées, plus récents d'abord)
@@ -539,8 +540,10 @@ export const leaveHousehold = async () => {
  */
 export const getAllProjects = async () => {
 	const { data, error } = await supabase
-		.from('projects')
-		.select('id, property_id, name, status, priority')
+		.from('project_overview')
+		.select(
+			'id, property_id, name, status, priority, budget, total_tasks, done_tasks, spent'
+		)
 		// Ordre de priorité manuel (cf. reorderProjects) ; les projets non
 		// encore priorisés (priority NULL) finissent en bas, par date.
 		.order('priority', { ascending: true, nullsFirst: false })

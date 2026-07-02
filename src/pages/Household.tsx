@@ -14,6 +14,17 @@ import {
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+	AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import {
 	useHouseholdMembers,
 	useHouseholdMutations,
 } from '@/hooks/useHousehold';
@@ -93,81 +104,95 @@ export default function HouseholdPage() {
 						</CardContent>
 					</Card>
 
-					<Card>
-						<CardHeader>
-							<CardTitle>Inviter un proche</CardTitle>
-							<CardDescription>
-								Génère un code à transmettre. Il le saisira pour
-								rejoindre ton foyer (valable 7 jours).
-							</CardDescription>
-						</CardHeader>
-						<CardContent className="space-y-3">
-							<Button
-								onClick={() => createInvite.mutate()}
-								disabled={createInvite.isPending}
-							>
-								{createInvite.isPending && (
-									<Loader2 className="mr-2 h-4 w-4 animate-spin" />
-								)}
-								Générer un code
-							</Button>
-							{createInvite.data && (
-								<div className="flex items-center gap-2">
-									<code className="rounded bg-muted px-3 py-2 font-mono text-lg tracking-widest">
-										{createInvite.data}
-									</code>
+					{/* Foyer plein (2 comptes liés) : inviter/rejoindre n'a plus
+					    de sens dans le modèle « foyer à 2 » → on masque. */}
+					{!shared && (
+						<>
+							<Card>
+								<CardHeader>
+									<CardTitle>Inviter un proche</CardTitle>
+									<CardDescription>
+										Générez un code à transmettre. La
+										personne le saisira pour rejoindre votre
+										foyer (valable 7 jours).
+									</CardDescription>
+								</CardHeader>
+								<CardContent className="space-y-3">
 									<Button
-										variant="outline"
-										size="icon"
-										onClick={copyCode}
-										aria-label="Copier le code"
+										onClick={() => createInvite.mutate()}
+										disabled={createInvite.isPending}
 									>
-										<Copy className="h-4 w-4" />
+										{createInvite.isPending && (
+											<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+										)}
+										Générer un code
 									</Button>
-								</div>
-							)}
-						</CardContent>
-					</Card>
-
-					<Card>
-						<CardHeader>
-							<CardTitle>Rejoindre un foyer</CardTitle>
-							<CardDescription>
-								Saisis le code reçu. Tes biens restent les tiens
-								et deviennent partagés avec ce foyer.
-							</CardDescription>
-						</CardHeader>
-						<CardContent>
-							<form
-								onSubmit={(e) => {
-									e.preventDefault();
-									const c = code.trim();
-									if (c) redeem.mutate(c);
-								}}
-								className="flex items-end gap-2"
-							>
-								<div className="space-y-1">
-									<Label htmlFor="code">Code du foyer</Label>
-									<Input
-										id="code"
-										value={code}
-										onChange={(e) => setCode(e.target.value)}
-										placeholder="ABCD1234"
-										className="w-48 font-mono tracking-widest"
-									/>
-								</div>
-								<Button
-									type="submit"
-									disabled={redeem.isPending || !code.trim()}
-								>
-									{redeem.isPending && (
-										<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+									{createInvite.data && (
+										<div className="flex items-center gap-2">
+											<code className="rounded bg-muted px-3 py-2 font-mono text-lg tracking-widest">
+												{createInvite.data}
+											</code>
+											<Button
+												variant="outline"
+												size="icon"
+												onClick={copyCode}
+												aria-label="Copier le code"
+											>
+												<Copy className="h-4 w-4" />
+											</Button>
+										</div>
 									)}
-									Rejoindre
-								</Button>
-							</form>
-						</CardContent>
-					</Card>
+								</CardContent>
+							</Card>
+
+							<Card>
+								<CardHeader>
+									<CardTitle>Rejoindre un foyer</CardTitle>
+									<CardDescription>
+										Saisissez le code reçu. Vos biens
+										restent les vôtres et deviennent
+										partagés avec ce foyer.
+									</CardDescription>
+								</CardHeader>
+								<CardContent>
+									<form
+										onSubmit={(e) => {
+											e.preventDefault();
+											const c = code.trim();
+											if (c) redeem.mutate(c);
+										}}
+										className="flex items-end gap-2"
+									>
+										<div className="space-y-1">
+											<Label htmlFor="code">
+												Code du foyer
+											</Label>
+											<Input
+												id="code"
+												value={code}
+												onChange={(e) =>
+													setCode(e.target.value)
+												}
+												placeholder="ABCD1234"
+												className="w-48 font-mono tracking-widest"
+											/>
+										</div>
+										<Button
+											type="submit"
+											disabled={
+												redeem.isPending || !code.trim()
+											}
+										>
+											{redeem.isPending && (
+												<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+											)}
+											Rejoindre
+										</Button>
+									</form>
+								</CardContent>
+							</Card>
+						</>
+					)}
 
 					{shared && (
 						<Card>
@@ -180,16 +205,44 @@ export default function HouseholdPage() {
 								</CardDescription>
 							</CardHeader>
 							<CardContent>
-								<Button
-									variant="destructive"
-									onClick={() => leave.mutate()}
-									disabled={leave.isPending}
-								>
-									{leave.isPending && (
-										<Loader2 className="mr-2 h-4 w-4 animate-spin" />
-									)}
-									Quitter le foyer
-								</Button>
+								<AlertDialog>
+									<AlertDialogTrigger asChild>
+										<Button
+											variant="outline"
+											className="text-destructive hover:text-destructive"
+											disabled={leave.isPending}
+										>
+											{leave.isPending && (
+												<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+											)}
+											Quitter le foyer
+										</Button>
+									</AlertDialogTrigger>
+									<AlertDialogContent>
+										<AlertDialogHeader>
+											<AlertDialogTitle>
+												Quitter le foyer ?
+											</AlertDialogTitle>
+											<AlertDialogDescription>
+												Vous ne verrez plus les biens
+												des autres membres, et eux ne
+												verront plus les vôtres. Vos
+												propres biens restent à vous.
+											</AlertDialogDescription>
+										</AlertDialogHeader>
+										<AlertDialogFooter>
+											<AlertDialogCancel>
+												Annuler
+											</AlertDialogCancel>
+											<AlertDialogAction
+												className="bg-destructive"
+												onClick={() => leave.mutate()}
+											>
+												Quitter le foyer
+											</AlertDialogAction>
+										</AlertDialogFooter>
+									</AlertDialogContent>
+								</AlertDialog>
 							</CardContent>
 						</Card>
 					)}

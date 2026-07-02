@@ -22,7 +22,12 @@ export default function DeleteModal({
 	return (
 		<AlertDialog>
 			<AlertDialogTrigger asChild>
-				<Button variant="destructive" className={className}>
+				{/* Déclencheur volontairement discret (outline) pour éviter les
+				    clics accidentels ; le rouge reste sur l'action de confirmation. */}
+				<Button
+					variant="outline"
+					className={`text-destructive hover:text-destructive ${className ?? ''}`}
+				>
 					<Trash2 /> Supprimer
 				</Button>
 			</AlertDialogTrigger>

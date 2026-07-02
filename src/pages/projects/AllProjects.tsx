@@ -26,32 +26,19 @@ import {
 	verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import {
-	useAllProjects,
-	type AllProjectsItem,
-} from '@/hooks/useAllProjects';
+import { useAllProjects, type AllProjectsItem } from '@/hooks/useAllProjects';
 import { useProperties } from '@/hooks/useProperties';
-import type { ProjectStatus } from '@/types/Project';
+import {
+	STATUS_LABELS,
+	STATUS_VARIANT,
+	taskProgress,
+} from '@/lib/projectStatus';
+import { formatEuro } from '@/lib/utils';
 
 const breadcrumbs: Crumb[] = [
 	{ label: 'Accueil', to: '/' },
 	{ label: 'Tous les projets', to: '/projects' },
 ];
-
-const STATUS_LABELS: Record<ProjectStatus, string> = {
-	todo: 'À faire',
-	in_progress: 'En cours',
-	done: 'Terminé',
-};
-
-const STATUS_VARIANT: Record<
-	ProjectStatus,
-	'secondary' | 'default' | 'outline'
-> = {
-	todo: 'outline',
-	in_progress: 'default',
-	done: 'secondary',
-};
 
 /** Une ligne projet déplaçable (poignée dédiée pour préserver le scroll tactile). */
 function SortableRow({
@@ -86,7 +73,7 @@ function SortableRow({
 				<button
 					type="button"
 					ref={setActivatorNodeRef}
-					className="shrink-0 cursor-grab touch-none rounded p-2 text-muted-foreground hover:bg-accent active:cursor-grabbing"
+					className="shrink-0 cursor-grab touch-none rounded p-3 text-muted-foreground hover:bg-accent active:cursor-grabbing sm:p-2"
 					aria-label={`Déplacer le projet : ${project.name}`}
 					{...attributes}
 					{...listeners}
@@ -103,12 +90,23 @@ function SortableRow({
 							{bienName}
 						</p>
 					</div>
-					<Badge
-						variant={STATUS_VARIANT[project.status]}
-						className="shrink-0"
-					>
-						{STATUS_LABELS[project.status]}
-					</Badge>
+					<div className="flex shrink-0 items-center gap-3 sm:gap-4">
+						{/* Signaux de priorisation : avancement + budget. */}
+						<span className="hidden text-right text-xs text-muted-foreground sm:block">
+							{taskProgress(
+								project.done_tasks,
+								project.total_tasks
+							)}
+							% avancé
+							<br />
+							{project.budget != null
+								? `${formatEuro(project.spent)} / ${formatEuro(project.budget)}`
+								: `${formatEuro(project.spent)} dépensés`}
+						</span>
+						<Badge variant={STATUS_VARIANT[project.status]}>
+							{STATUS_LABELS[project.status]}
+						</Badge>
+					</div>
 				</NavLink>
 			</Card>
 		</li>
