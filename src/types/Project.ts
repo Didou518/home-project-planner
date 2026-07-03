@@ -12,3 +12,9 @@ export type Project = {
 	updated_at: string;
 };
 
+/** Projet + agrégats de la vue `project_overview` (tâches, dépensé). */
+export type ProjectOverview = Project & {
+	total_tasks: number;
+	done_tasks: number;
+	spent: number;
+};

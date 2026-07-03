@@ -6,13 +6,17 @@ import {
 } from '@/integrations/supabase/client';
 import type { ProjectStatus } from '@/types/Project';
 
-/** Projet tel que listé sur « Tous les projets » (sous-ensemble de colonnes). */
+/** Projet tel que listé sur « Tous les projets » (vue project_overview). */
 export type AllProjectsItem = {
 	id: string;
 	property_id: string;
 	name: string;
 	status: ProjectStatus;
 	priority: number | null;
+	budget: number | null;
+	total_tasks: number;
+	done_tasks: number;
+	spent: number;
 };
 
 const ALL_PROJECTS_KEY = ['all_projects'] as const;

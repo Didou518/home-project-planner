@@ -40,12 +40,7 @@ import { formatEuro } from '@/lib/utils';
 import type { ProjectStatus } from '@/types/Project';
 import type { ProjectTask } from '@/types/ProjectTask';
 import type { ProjectExpense } from '@/types/ProjectExpense';
-
-const STATUS_LABELS: Record<ProjectStatus, string> = {
-	todo: 'À faire',
-	in_progress: 'En cours',
-	done: 'Terminé',
-};
+import { STATUS_LABELS } from '@/lib/projectStatus';
 
 export default function ProjectPage() {
 	const { id: propertyId, projectId } = useParams();
@@ -230,7 +225,7 @@ export default function ProjectPage() {
 						</Card>
 						<Card className="gap-2 py-4">
 							<CardHeader className="pb-2">
-								<CardDescription>Budget</CardDescription>
+								<CardDescription>Dépensé</CardDescription>
 								<CardTitle className="text-xl sm:text-2xl">
 									{formatEuro(spent)}
 								</CardTitle>
@@ -262,7 +257,7 @@ export default function ProjectPage() {
 						<TabsList className="grid w-full grid-cols-4">
 							<TabsTrigger value="tasks">Tâches</TabsTrigger>
 							<TabsTrigger value="budget">Budget</TabsTrigger>
-							<TabsTrigger value="files">Fichiers</TabsTrigger>
+							<TabsTrigger value="files">Photos</TabsTrigger>
 							<TabsTrigger value="infos">Infos</TabsTrigger>
 						</TabsList>
 						<TabsContent value="tasks" className="pt-4">

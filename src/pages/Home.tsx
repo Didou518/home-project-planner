@@ -15,6 +15,7 @@ import {
 	FolderKanban,
 	Wallet,
 	ArrowRight,
+	ChevronRight,
 } from 'lucide-react';
 import { useDashboard } from '@/hooks/useDashboard';
 import { formatEuro } from '@/lib/utils';
@@ -25,11 +26,13 @@ function KpiCard({
 	icon,
 	label,
 	value,
+	sub,
 	to,
 }: {
 	icon: ReactNode;
 	label: string;
 	value: string;
+	sub?: string;
 	to?: string;
 }) {
 	const card = (
@@ -37,11 +40,16 @@ function KpiCard({
 			className={`h-full py-4 ${to ? 'transition-colors hover:bg-accent' : ''}`}
 		>
 			<CardHeader className="pb-2">
-				<div className="flex items-center gap-2 text-muted-foreground">
-					{icon}
-					<CardDescription>{label}</CardDescription>
+				<div className="flex items-center justify-between gap-2 text-muted-foreground">
+					<div className="flex items-center gap-2">
+						{icon}
+						<CardDescription>{label}</CardDescription>
+					</div>
+					{/* Chevron = repère visuel de cliquabilité (cf. audit T6). */}
+					{to && <ChevronRight className="h-4 w-4" />}
 				</div>
 				<CardTitle className="text-2xl">{value}</CardTitle>
+				{sub && <p className="text-xs text-muted-foreground">{sub}</p>}
 			</CardHeader>
 		</Card>
 	);
@@ -56,8 +64,15 @@ function KpiCard({
 }
 
 export default function HomePage() {
-	const { isLoading, error, biensCount, projectsCount, inProgress, totalSpent } =
-		useDashboard();
+	const {
+		isLoading,
+		error,
+		biensCount,
+		projectsCount,
+		inProgress,
+		totalSpent,
+		totalBudget,
+	} = useDashboard();
 
 	const v = (value: string) => (isLoading ? '…' : value);
 
@@ -91,6 +106,11 @@ export default function HomePage() {
 									icon={<Wallet className="h-4 w-4" />}
 									label="Total dépensé"
 									value={v(formatEuro(totalSpent))}
+									sub={
+										isLoading
+											? undefined
+											: `sur ${formatEuro(totalBudget)} prévus`
+									}
 								/>
 							</div>
 

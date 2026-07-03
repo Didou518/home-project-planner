@@ -44,13 +44,13 @@ export default function Auth() {
 				<div className={styles.auth__left}>
 					<h1 className="text-4xl font-bold">Home Project Planner</h1>
 					<h2 className="text-2xl font-bold">
-						{isSignIn ? 'Login' : 'Créer un compte'}
+						{isSignIn ? 'Connexion' : 'Créer un compte'}
 					</h2>
 				</div>
 				<div className={styles.auth__right}>
 					<section className={styles.authForm}>
 						<h2 className={styles.authForm__title}>
-							{isSignIn ? 'Login' : 'Créer un compte'}
+							{isSignIn ? 'Connexion' : 'Créer un compte'}
 						</h2>
 						<p className={styles.authForm__description}>
 							{isSignIn
@@ -94,7 +94,7 @@ export default function Auth() {
 						</div>
 						<Form method="post" className={styles.authForm__form}>
 							<div className={styles.authForm__inputGroup}>
-								<Label htmlFor="email">Email</Label>
+								<Label htmlFor="email">Adresse e-mail</Label>
 								<Input
 									id="email"
 									name="email"
@@ -105,7 +105,9 @@ export default function Auth() {
 							</div>
 							<div className={styles.authForm__inputGroup}>
 								<div className="flex items-center">
-									<Label htmlFor="password">Password</Label>
+									<Label htmlFor="password">
+										Mot de passe
+									</Label>
 								</div>
 								<Input
 									id="password"
@@ -151,25 +153,25 @@ export async function action({ request }: { request: Request }) {
 	const password = formData.get('password') as string;
 
 	if (!email || !password) {
-		toast.error('Email and password are required');
+		toast.error('L’adresse e-mail et le mot de passe sont requis');
 		return null;
 	}
 
 	try {
 		if (isSignIn) {
 			await signInWithPassword({ email, password });
-			toast.success('You are now logged in');
+			toast.success('Vous êtes connecté');
 			return redirect('/');
 		} else {
 			await signUpWithPassword({ email, password });
-			toast.success('Your account has been created', {
+			toast.success('Votre compte a été créé', {
 				description:
-					'You have received an email to confirm your account. Please check your inbox.',
+					'Un e-mail de confirmation vous a été envoyé. Vérifiez votre boîte de réception.',
 			});
 			return redirect('/signin');
 		}
 	} catch (error) {
-		let message = 'An unknown error occurred';
+		let message = 'Une erreur inconnue est survenue';
 		if (error instanceof Error) {
 			message = error.message;
 		}

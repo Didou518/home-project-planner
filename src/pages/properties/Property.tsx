@@ -16,8 +16,17 @@ import { toast } from 'sonner';
 import { useProjects } from '@/hooks/useProjects';
 import { useProperty } from '@/hooks/useProperty';
 import DeleteModal from '@/components/DeleteModal';
+import { Badge } from '@/components/ui/badge';
+import { Progress } from '@/components/ui/progress';
 import { useMutation } from '@tanstack/react-query';
 import { deleteProperty, queryClient } from '@/integrations/supabase/client';
+import type { ProjectOverview } from '@/types/Project';
+import {
+	STATUS_LABELS,
+	STATUS_VARIANT,
+	taskProgress,
+} from '@/lib/projectStatus';
+import { formatEuro } from '@/lib/utils';
 
 export default function PropertyPage() {
 	const { id: propertyId } = useParams();
@@ -84,6 +93,9 @@ export default function PropertyPage() {
 		});
 	};
 
+	const projectList = (projects ?? []) as ProjectOverview[];
+	const totalSpent = projectList.reduce((sum, p) => sum + Number(p.spent), 0);
+
 	return (
 		<>
 			<Breadcrumbs crumbs={breadcrumbs} />
@@ -131,7 +143,10 @@ export default function PropertyPage() {
 									to={`/properties/${property.id}/projects/new`}
 									className="w-full sm:w-auto"
 								>
-									<Button size="sm" className="w-full sm:w-auto">
+									<Button
+										size="sm"
+										className="w-full sm:w-auto"
+									>
 										<Plus className="mr-2 h-4 w-4" />
 										Ajouter un projet
 									</Button>
@@ -139,32 +154,86 @@ export default function PropertyPage() {
 							</div>
 						</CardHeader>
 						<CardContent>
-							{!isProjectsLoading &&
-							projects &&
-							projects.length > 0 ? (
+							{!isProjectsLoading && projectList.length > 0 ? (
 								<ul className="grid grid-cols-1 md:grid-cols-2 gap-4">
-									{projects.map((project) => (
+									{projectList.map((project) => (
 										<li key={project.id}>
 											<NavLink
 												to={`/properties/${property.id}/projects/${project.id}`}
-												className="block"
+												className="block h-full"
 											>
-												<Card className="hover:bg-accent transition-colors cursor-pointer">
+												<Card className="h-full gap-3 hover:bg-accent transition-colors cursor-pointer">
 													<CardHeader>
-														<div className="flex items-center gap-2">
-															<FolderKanban className="h-4 w-4 text-muted-foreground" />
-															<CardTitle className="text-base">
-																{project.name}
-															</CardTitle>
+														<div className="flex items-start justify-between gap-2">
+															<div className="flex min-w-0 items-center gap-2">
+																<FolderKanban className="h-4 w-4 shrink-0 text-muted-foreground" />
+																<CardTitle className="truncate text-base">
+																	{
+																		project.name
+																	}
+																</CardTitle>
+															</div>
+															<Badge
+																variant={
+																	STATUS_VARIANT[
+																		project
+																			.status
+																	]
+																}
+																className="shrink-0"
+															>
+																{
+																	STATUS_LABELS[
+																		project
+																			.status
+																	]
+																}
+															</Badge>
 														</div>
 														{project.description && (
-															<CardDescription className="mt-2">
+															<CardDescription className="mt-1 line-clamp-2">
 																{
 																	project.description
 																}
 															</CardDescription>
 														)}
 													</CardHeader>
+													<CardContent className="space-y-2">
+														<div>
+															<div className="flex justify-between text-xs text-muted-foreground">
+																<span>
+																	Avancement
+																</span>
+																<span>
+																	{taskProgress(
+																		project.done_tasks,
+																		project.total_tasks
+																	)}
+																	% ·{' '}
+																	{
+																		project.done_tasks
+																	}
+																	/
+																	{
+																		project.total_tasks
+																	}
+																</span>
+															</div>
+															<Progress
+																value={taskProgress(
+																	project.done_tasks,
+																	project.total_tasks
+																)}
+																className="mt-1 h-1.5"
+															/>
+														</div>
+														<p className="text-xs text-muted-foreground">
+															{project.budget !=
+															null
+																? `${formatEuro(project.spent)} dépensés sur ${formatEuro(project.budget)}`
+																: `${formatEuro(project.spent)} dépensés`}
+														</p>
+													</CardContent>
 												</Card>
 											</NavLink>
 										</li>
@@ -175,7 +244,8 @@ export default function PropertyPage() {
 									<FolderKanban className="h-12 w-12 mx-auto mb-4 opacity-50" />
 									<p>Aucun projet pour ce bien</p>
 									<p className="text-sm mt-2">
-										Créez votre premier projet pour commencer
+										Créez votre premier projet pour
+										commencer
 									</p>
 								</div>
 							)}
@@ -190,6 +260,16 @@ export default function PropertyPage() {
 							</CardDescription>
 						</CardHeader>
 						<CardContent className="space-y-4">
+							<div className="flex items-center gap-2 text-sm">
+								<FolderKanban className="h-4 w-4 text-muted-foreground" />
+								<span className="text-muted-foreground">
+									Projets :
+								</span>
+								<span>
+									{projectList.length} ·{' '}
+									{formatEuro(totalSpent)} dépensés
+								</span>
+							</div>
 							<div className="flex items-center gap-2 text-sm">
 								<Calendar className="h-4 w-4 text-muted-foreground" />
 								<span className="text-muted-foreground">

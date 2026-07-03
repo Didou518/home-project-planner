@@ -21,7 +21,7 @@ import { useProperties } from '@/hooks/useProperties';
 
 const menuItems = [
 	{
-		label: 'Dashboard',
+		label: 'Tableau de bord',
 		icon: LayoutDashboard,
 		to: '/',
 	},
@@ -94,7 +94,7 @@ export default function AppSidebar() {
 							variant="ghost"
 							className="w-full justify-between"
 						>
-							Logout
+							Se déconnecter
 							<LogOut />
 						</Button>
 					</Form>
