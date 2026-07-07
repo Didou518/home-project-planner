@@ -12,9 +12,11 @@ export type Project = {
 	updated_at: string;
 };
 
-/** Projet + agrégats de la vue `project_overview` (tâches, dépensé). */
+/** Projet + agrégats de la vue `project_overview` (tâches, prévu, dépensé). */
 export type ProjectOverview = Project & {
 	total_tasks: number;
 	done_tasks: number;
 	spent: number;
+	// planned = Σ montants prévus des lignes de budget (cf. ADR-007 / M7).
+	planned: number;
 };
