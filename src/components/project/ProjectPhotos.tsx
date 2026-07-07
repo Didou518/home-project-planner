@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ImagePlus, Trash2, Loader2 } from 'lucide-react';
 
 /** Vignette d'une photo via URL signée (bucket privé). */
-function SignedImage({ file }: { file: ProjectFile }) {
+export function SignedImage({ file }: { file: ProjectFile }) {
 	const { data: url } = useQuery({
 		queryKey: ['signed_url', file.path],
 		queryFn: () => getProjectFileUrl(file.path),
