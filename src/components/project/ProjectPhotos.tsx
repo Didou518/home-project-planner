@@ -33,18 +33,28 @@ function SignedImage({ file }: { file: ProjectFile }) {
 	);
 }
 
-export default function ProjectPhotos({ projectId }: { projectId: string }) {
+export default function ProjectPhotos({
+	projectId,
+	taskId,
+}: {
+	projectId: string;
+	// taskId : scope les photos sur une tâche (upload + filtre). Absent = toutes
+	// les photos du projet (onglet Photos projet).
+	taskId?: string;
+}) {
 	const { data, isLoading, error } = useProjectFiles(projectId);
 	const { uploadFile, deleteFile } = useProjectFileMutations(projectId);
 	const inputRef = useRef<HTMLInputElement>(null);
 
 	const photos = ((data ?? []) as ProjectFile[]).filter(
-		(f) => f.kind === 'photo'
+		(f) => f.kind === 'photo' && (taskId ? f.task_id === taskId : true)
 	);
 
 	const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
 		const files = Array.from(e.target.files ?? []);
-		files.forEach((file) => uploadFile.mutate({ kind: 'photo', file }));
+		files.forEach((file) =>
+			uploadFile.mutate({ kind: 'photo', file, taskId })
+		);
 		e.target.value = '';
 	};
 

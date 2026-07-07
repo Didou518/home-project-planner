@@ -261,7 +261,10 @@ export default function ProjectPage() {
 							<TabsTrigger value="infos">Infos</TabsTrigger>
 						</TabsList>
 						<TabsContent value="tasks" className="pt-4">
-							<ProjectTasks projectId={project.id} />
+							<ProjectTasks
+								projectId={project.id}
+								propertyId={property.id}
+							/>
 						</TabsContent>
 						<TabsContent value="budget" className="pt-4">
 							<ProjectBudget

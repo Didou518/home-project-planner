@@ -19,6 +19,7 @@ import EditProjectPage from './pages/projects/EditProject.tsx';
 import { action as manipulateProjectAction } from './components/ProjectForm.tsx';
 import PropertyPage from './pages/properties/Property.tsx';
 import ProjectPage from './pages/projects/Project.tsx';
+import TaskPage from './pages/projects/Task.tsx';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './integrations/supabase/client.ts';
 
@@ -96,6 +97,10 @@ const router = createBrowserRouter([
 												path: 'edit',
 												element: <EditProjectPage />,
 												action: manipulateProjectAction,
+											},
+											{
+												path: 'tasks/:taskId',
+												element: <TaskPage />,
 											},
 										],
 									},

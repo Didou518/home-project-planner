@@ -28,6 +28,8 @@ export const useProjectFileMutations = (projectId: string) => {
 			kind: ProjectFileKind;
 			file: File;
 			expenseId?: string | null;
+			taskId?: string | null;
+			budgetLineId?: string | null;
 		}) => uploadProjectFile({ projectId, ...args }),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: key }),
 		onError: () => toast.error("Échec de l'envoi du fichier"),
