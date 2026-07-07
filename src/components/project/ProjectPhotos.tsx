@@ -77,7 +77,7 @@ export default function ProjectPhotos({
 		<div className="space-y-4">
 			<div className="flex items-center justify-between">
 				<p className="text-sm text-muted-foreground">
-					Photos du projet (avant / après)
+					{taskId ? 'Photos de la tâche' : 'Photos du projet'}
 				</p>
 				<input
 					ref={inputRef}
@@ -120,7 +120,7 @@ export default function ProjectPhotos({
 				</ul>
 			) : (
 				<p className="py-2 text-sm text-muted-foreground">
-					Aucune photo. Ajoutez des photos avant/après.
+					Aucune photo pour le moment.
 				</p>
 			)}
 		</div>
