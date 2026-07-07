@@ -6,6 +6,8 @@ import { createClient } from '@supabase/supabase-js';
 import type { Property } from '@/types/Property';
 import type { Project } from '@/types/Project';
 import type { ProjectFileKind } from '@/types/ProjectFile';
+import type { ProjectTask } from '@/types/ProjectTask';
+import type { BudgetLine } from '@/types/BudgetLine';
 import { compressImage } from '@/lib/imageCompression';
 import { QueryClient } from '@tanstack/react-query';
 
@@ -348,6 +350,125 @@ export const deleteProjectTask = async (id: string) => {
 };
 
 /**
+ * Récupère une tâche par son id (null si introuvable/non accessible via RLS)
+ * @throws {Error} Si une erreur survient
+ */
+export const getProjectTask = async (id: string) => {
+	const { data, error } = await supabase
+		.from('project_tasks')
+		.select('*')
+		.eq('id', id)
+		.maybeSingle();
+
+	if (error) {
+		if (error.code === '22P02') return null; // UUID invalide → introuvable
+		throw error;
+	}
+
+	return data;
+};
+
+/**
+ * Met à jour une tâche (libellé, description, statut fait)
+ * @throws {Error} Si une erreur survient
+ */
+export const updateProjectTask = async (
+	id: string,
+	updates: Partial<Pick<ProjectTask, 'label' | 'description' | 'is_done'>>
+) => {
+	const { data, error } = await supabase
+		.from('project_tasks')
+		.update(updates)
+		.eq('id', id)
+		.select()
+		.single();
+
+	if (error) throw error;
+
+	return data;
+};
+
+/**
+ * Lignes de budget d'un projet (achats). `taskId` optionnel : filtre sur une
+ * tâche ; `null` explicite = lignes « projet » (hors tâche). Sans argument =
+ * toutes les lignes du projet.
+ * @throws {Error} Si une erreur survient
+ */
+export const getBudgetLines = async (
+	projectId: string,
+	taskId?: string | null
+) => {
+	let query = supabase
+		.from('budget_lines')
+		.select('*')
+		.eq('project_id', projectId);
+
+	if (taskId === null) query = query.is('task_id', null);
+	else if (taskId) query = query.eq('task_id', taskId);
+
+	const { data, error } = await query.order('created_at', {
+		ascending: true,
+	});
+
+	if (error) throw error;
+
+	return data || [];
+};
+
+/**
+ * Crée une ligne de budget (achat). `task_id` null/absent = ligne projet.
+ * @throws {Error} Si une erreur survient
+ */
+export const createBudgetLine = async (input: {
+	project_id: string;
+	task_id?: string | null;
+	label: string;
+	url?: string | null;
+	planned_amount?: number | null;
+	paid_amount?: number | null;
+}) => {
+	const { data, error } = await supabase
+		.from('budget_lines')
+		.insert([input])
+		.select()
+		.single();
+
+	if (error) throw error;
+
+	return data;
+};
+
+/**
+ * Met à jour une ligne de budget
+ * @throws {Error} Si une erreur survient
+ */
+export const updateBudgetLine = async (
+	id: string,
+	updates: Partial<Omit<BudgetLine, 'id' | 'project_id' | 'created_at'>>
+) => {
+	const { data, error } = await supabase
+		.from('budget_lines')
+		.update(updates)
+		.eq('id', id)
+		.select()
+		.single();
+
+	if (error) throw error;
+
+	return data;
+};
+
+/**
+ * Supprime une ligne de budget (les fichiers joints suivent en cascade DB)
+ * @throws {Error} Si une erreur survient
+ */
+export const deleteBudgetLine = async (id: string) => {
+	const { error } = await supabase.from('budget_lines').delete().eq('id', id);
+
+	if (error) throw error;
+};
+
+/**
  * Récupère les dépenses d'un projet (plus récentes d'abord)
  * @throws {Error} Si une erreur survient
  */
@@ -427,11 +548,17 @@ export const getProjectFiles = async (projectId: string) => {
 export const uploadProjectFile = async ({
 	projectId,
 	expenseId,
+	taskId,
+	budgetLineId,
 	kind,
 	file,
 }: {
 	projectId: string;
 	expenseId?: string | null;
+	// taskId : photo rattachée à une tâche ; budgetLineId : devis/facture d'une
+	// ligne de budget (cf. ADR-007). Optionnels, rétrocompatibles.
+	taskId?: string | null;
+	budgetLineId?: string | null;
 	kind: ProjectFileKind;
 	file: File;
 }) => {
@@ -459,6 +586,8 @@ export const uploadProjectFile = async ({
 			{
 				project_id: projectId,
 				expense_id: expenseId ?? null,
+				task_id: taskId ?? null,
+				budget_line_id: budgetLineId ?? null,
 				kind,
 				path,
 				name: file.name,
