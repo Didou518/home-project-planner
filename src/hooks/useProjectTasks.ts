@@ -1,8 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
 	getProjectTasks,
+	getProjectTask,
 	createProjectTask,
 	setProjectTaskDone,
+	updateProjectTask,
 	deleteProjectTask,
 } from '@/integrations/supabase/client';
 import type { ProjectTask } from '@/types/ProjectTask';
@@ -14,6 +16,17 @@ export const useProjectTasks = (projectId: string) => {
 		queryKey: ['project_tasks', projectId],
 		queryFn: () => getProjectTasks(projectId),
 		enabled: !!projectId,
+	});
+
+	return { data, isLoading, error };
+};
+
+/** Lecture d'une tâche unique (page détail tâche). */
+export const useProjectTask = (taskId: string) => {
+	const { data, isLoading, error } = useQuery({
+		queryKey: ['project_task', taskId],
+		queryFn: () => getProjectTask(taskId),
+		enabled: !!taskId,
 	});
 
 	return { data, isLoading, error };
@@ -53,6 +66,23 @@ export const useProjectTaskMutations = (projectId: string) => {
 		onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
 	});
 
+	const updateTask = useMutation({
+		mutationFn: ({
+			id,
+			updates,
+		}: {
+			id: string;
+			updates: Partial<
+				Pick<ProjectTask, 'label' | 'description' | 'is_done'>
+			>;
+		}) => updateProjectTask(id, updates),
+		onSuccess: (_data, { id }) => {
+			queryClient.invalidateQueries({ queryKey: key });
+			queryClient.invalidateQueries({ queryKey: ['project_task', id] });
+		},
+		onError: () => toast.error('Impossible de mettre à jour la tâche'),
+	});
+
 	const deleteTask = useMutation({
 		mutationFn: (id: string) => deleteProjectTask(id),
 		onMutate: async (id) => {
@@ -70,5 +100,5 @@ export const useProjectTaskMutations = (projectId: string) => {
 		onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
 	});
 
-	return { addTask, toggleTask, deleteTask };
+	return { addTask, toggleTask, updateTask, deleteTask };
 };
