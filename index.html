@@ -1,10 +1,15 @@
 <!doctype html>
-<html lang="en">
+<!-- lang="fr" : l'app est en français. Déclarer "en" faisait proposer la
+     traduction automatique aux navigateurs des utilisateurs francophones, ce
+     qui casse React (removeChild/insertBefore sur des nœuds déplacés par le
+     traducteur). translate="no" + meta notranslate renforcent l'interdiction. -->
+<html lang="fr" translate="no">
 	<head>
 		<meta charset="UTF-8" />
+		<meta name="google" content="notranslate" />
 		<link rel="icon" type="image/svg+xml" href="/vite.svg" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<title>home-project-planner</title>
+		<title>Home Project Planner</title>
 	</head>
 
 	<body>
