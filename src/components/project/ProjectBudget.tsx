@@ -1,158 +1,80 @@
-import { useRef, useState } from 'react';
-import {
-	useProjectExpenses,
-	useProjectExpenseMutations,
-} from '@/hooks/useProjectExpenses';
-import {
-	useProjectFiles,
-	useProjectFileMutations,
-} from '@/hooks/useProjectFiles';
-import type { ProjectExpense } from '@/types/ProjectExpense';
-import type { ProjectFile } from '@/types/ProjectFile';
-import {
-	updateProject,
-	queryClient,
-	getProjectFileUrl,
-} from '@/integrations/supabase/client';
+import { useState } from 'react';
+import { NavLink } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
+import { updateProject, queryClient } from '@/integrations/supabase/client';
+import { useBudgetLines } from '@/hooks/useBudgetLines';
+import { useProjectTasks } from '@/hooks/useProjectTasks';
+import TaskBudgetLines from '@/components/task/TaskBudgetLines';
+import type { ProjectTask } from '@/types/ProjectTask';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Progress } from '@/components/ui/progress';
 import { formatEuro } from '@/lib/utils';
 import { toast } from 'sonner';
-import { Trash2, Plus, Loader2, Paperclip } from 'lucide-react';
+import { Loader2, ChevronRight } from 'lucide-react';
 
-/** Pièce jointe « devis » d'une dépense (upload / ouvrir / supprimer). */
-function ExpenseDevis({
-	file,
-	onUpload,
-	onDelete,
-}: {
-	file?: ProjectFile;
-	onUpload: (f: File) => void;
-	onDelete: (f: ProjectFile) => void;
-}) {
-	const ref = useRef<HTMLInputElement>(null);
-
-	const openDevis = async () => {
-		if (!file) return;
-		const url = await getProjectFileUrl(file.path);
-		window.open(url, '_blank', 'noopener');
-	};
-
-	return (
-		<span className="flex items-center">
-			<input
-				ref={ref}
-				type="file"
-				accept="image/*,application/pdf"
-				className="hidden"
-				onChange={(e) => {
-					const f = e.target.files?.[0];
-					if (f) onUpload(f);
-					e.target.value = '';
-				}}
-			/>
-			{file ? (
-				<>
-					<Button
-						variant="ghost"
-						size="sm"
-						className="h-7 gap-1 px-2"
-						onClick={openDevis}
-						title={file.name}
-					>
-						<Paperclip className="h-3.5 w-3.5" />{' '}
-						<span className="hidden sm:inline">devis</span>
-					</Button>
-					<Button
-						variant="ghost"
-						size="icon"
-						className="h-7 w-7"
-						onClick={() => onDelete(file)}
-						aria-label="Supprimer le devis"
-					>
-						<Trash2 className="h-4 w-4" />
-					</Button>
-				</>
-			) : (
-				<Button
-					variant="ghost"
-					size="sm"
-					className="h-7 gap-1 px-2 text-muted-foreground"
-					onClick={() => ref.current?.click()}
-				>
-					<Paperclip className="h-3.5 w-3.5" />{' '}
-						<span className="hidden sm:inline">devis</span>
-				</Button>
-			)}
-		</span>
-	);
-}
-
+/**
+ * Onglet Budget clarifié (cf. ADR-007 / 02_UX/Ecrans/Onglet-budget) :
+ * Enveloppe (saisie) / Prévu (Σ prévu) / Payé (Σ payé) + achats par tâche
+ * (lecture) + dépenses projet (hors tâche, éditables).
+ */
 export default function ProjectBudget({
 	projectId,
+	propertyId,
 	budget,
 }: {
 	projectId: string;
+	propertyId: string;
 	budget: number | null;
 }) {
-	const { data, isLoading, error } = useProjectExpenses(projectId);
-	const { addExpense, deleteExpense } = useProjectExpenseMutations(projectId);
+	const { data: lines, isLoading, error } = useBudgetLines(projectId);
+	const { data: tasksData } = useProjectTasks(projectId);
+	const tasks = (tasksData ?? []) as ProjectTask[];
 
-	// budget peut arriver en string (numeric Postgres) → on normalise.
-	const budgetValue = budget == null ? null : Number(budget);
-
-	const expenses = (data ?? []) as ProjectExpense[];
-	const spent = expenses.reduce((sum, e) => sum + Number(e.amount), 0);
-	const remaining = budgetValue != null ? budgetValue - spent : null;
-
-	// Devis rattachés aux dépenses (kind='devis'), indexés par dépense.
-	const { data: filesData } = useProjectFiles(projectId);
-	const { uploadFile, deleteFile } = useProjectFileMutations(projectId);
-	const devisByExpense = new Map<string, ProjectFile>();
-	((filesData ?? []) as ProjectFile[]).forEach((f) => {
-		if (f.kind === 'devis' && f.expense_id) {
-			devisByExpense.set(f.expense_id, f);
-		}
-	});
-
-	const [budgetInput, setBudgetInput] = useState(
-		budgetValue != null ? String(budgetValue) : ''
+	const envelope = budget == null ? null : Number(budget);
+	const planned = lines.reduce(
+		(s, l) => s + Number(l.planned_amount ?? 0),
+		0
 	);
-	const budgetMutation = useMutation({
+	const paid = lines.reduce((s, l) => s + Number(l.paid_amount ?? 0), 0);
+	const remaining = envelope != null ? envelope - paid : null;
+	const pct =
+		envelope && envelope > 0 ? Math.min(100, (paid / envelope) * 100) : 0;
+
+	// Totaux par tâche (lignes rattachées à une tâche).
+	const byTask = new Map<string, { planned: number; paid: number }>();
+	for (const line of lines) {
+		if (!line.task_id) continue;
+		const cur = byTask.get(line.task_id) ?? { planned: 0, paid: 0 };
+		cur.planned += Number(line.planned_amount ?? 0);
+		cur.paid += Number(line.paid_amount ?? 0);
+		byTask.set(line.task_id, cur);
+	}
+	const tasksWithLines = tasks.filter((t) => byTask.has(t.id));
+
+	const [envInput, setEnvInput] = useState(
+		envelope != null ? String(envelope) : ''
+	);
+	const envMutation = useMutation({
 		mutationFn: (value: number | null) =>
 			updateProject(projectId, { budget: value }),
-		onSuccess: () =>
-			queryClient.invalidateQueries({ queryKey: ['project', projectId] }),
-		onError: () => toast.error('Impossible de mettre à jour le budget'),
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: ['project', projectId] });
+			queryClient.invalidateQueries({ queryKey: ['all_projects'] });
+			queryClient.invalidateQueries({ queryKey: ['properties'] });
+		},
+		onError: () => toast.error("Impossible d'enregistrer l'enveloppe"),
 	});
-	const saveBudget = (e: React.FormEvent) => {
+	const saveEnvelope = (e: React.FormEvent) => {
 		e.preventDefault();
-		const trimmed = budgetInput.trim();
+		const trimmed = envInput.trim();
 		const value = trimmed === '' ? null : Number(trimmed);
 		if (value != null && (Number.isNaN(value) || value < 0)) {
-			toast.error('Budget invalide');
+			toast.error('Montant invalide');
 			return;
 		}
-		budgetMutation.mutate(value);
-	};
-
-	const today = new Date().toISOString().slice(0, 10);
-	const [label, setLabel] = useState('');
-	const [amount, setAmount] = useState('');
-	const [spentAt, setSpentAt] = useState(today);
-	const addRow = (e: React.FormEvent) => {
-		e.preventDefault();
-		const a = Number(amount);
-		if (!label.trim() || Number.isNaN(a) || a <= 0) {
-			toast.error('Libellé et montant (> 0) requis');
-			return;
-		}
-		addExpense.mutate({ label: label.trim(), amount: a, spent_at: spentAt });
-		setLabel('');
-		setAmount('');
-		setSpentAt(today);
+		envMutation.mutate(value);
 	};
 
 	if (isLoading) {
@@ -172,156 +94,133 @@ export default function ProjectBudget({
 
 	return (
 		<div className="space-y-6">
-			<form
-				onSubmit={saveBudget}
-				className="flex flex-wrap items-end gap-4"
-			>
-				<div className="space-y-1">
-					<Label htmlFor="budget">Budget prévu (€)</Label>
-					<div className="flex items-center gap-2">
+			{/* Récapitulatif : Enveloppe / Prévu / Payé */}
+			<div className="rounded-lg border p-4">
+				<div className="grid grid-cols-3 gap-3">
+					<div>
+						<p className="text-xs text-muted-foreground">
+							Enveloppe
+						</p>
+						<p className="text-lg font-semibold sm:text-xl">
+							{envelope != null ? formatEuro(envelope) : '—'}
+						</p>
+					</div>
+					<div>
+						<p className="text-xs text-muted-foreground">
+							Prévu (estimé)
+						</p>
+						<p className="text-lg font-semibold sm:text-xl">
+							{formatEuro(planned)}
+						</p>
+					</div>
+					<div>
+						<p className="text-xs text-muted-foreground">
+							Payé (réel)
+						</p>
+						<p className="text-lg font-semibold sm:text-xl">
+							{formatEuro(paid)}
+						</p>
+					</div>
+				</div>
+
+				{envelope != null && (
+					<div className="mt-4">
+						<Progress
+							value={pct}
+							aria-label={`Payé ${formatEuro(paid)} sur enveloppe ${formatEuro(envelope)}`}
+						/>
+						<p className="mt-2 text-sm text-muted-foreground">
+							Reste vs enveloppe :{' '}
+							<span
+								className={
+									remaining != null && remaining < 0
+										? 'font-medium text-destructive'
+										: 'font-medium text-foreground'
+								}
+							>
+								{remaining != null
+									? formatEuro(remaining)
+									: '—'}
+							</span>
+						</p>
+					</div>
+				)}
+
+				<form
+					onSubmit={saveEnvelope}
+					className="mt-4 flex flex-wrap items-end gap-2"
+				>
+					<div className="space-y-1">
+						<Label htmlFor="envelope">Enveloppe (€)</Label>
 						<Input
-							id="budget"
+							id="envelope"
 							type="number"
 							min="0"
 							step="0.01"
-							value={budgetInput}
-							onChange={(e) => setBudgetInput(e.target.value)}
+							value={envInput}
+							onChange={(e) => setEnvInput(e.target.value)}
 							className="w-40"
 							placeholder="—"
 						/>
-						<Button
-							type="submit"
-							variant="outline"
-							size="sm"
-							disabled={budgetMutation.isPending}
-						>
-							{budgetMutation.isPending ? (
-								<Loader2 className="h-4 w-4 animate-spin" />
-							) : (
-								'Enregistrer'
-							)}
-						</Button>
 					</div>
-				</div>
-				<div className="pb-1 text-sm">
-					<span className="text-muted-foreground">Dépensé : </span>
-					<span className="font-medium">{formatEuro(spent)}</span>
-					{remaining != null && (
-						<>
-							{' · '}
-							<span className="text-muted-foreground">
-								Reste :{' '}
-							</span>
-							<span
-								className={
-									remaining < 0
-										? 'font-medium text-destructive'
-										: 'font-medium text-green-600'
-								}
-							>
-								{formatEuro(remaining)}
-							</span>
-						</>
-					)}
-				</div>
-			</form>
+					<Button
+						type="submit"
+						variant="outline"
+						size="sm"
+						disabled={envMutation.isPending}
+					>
+						{envMutation.isPending ? (
+							<Loader2 className="h-4 w-4 animate-spin" />
+						) : (
+							'Enregistrer'
+						)}
+					</Button>
+				</form>
+			</div>
 
-			{expenses.length > 0 ? (
-				<ul className="divide-y rounded-md border">
-					{expenses.map((exp) => (
-						<li
-							key={exp.id}
-							className="group flex items-center gap-2 px-3 py-2 text-sm sm:gap-3"
-						>
-							<span className="w-16 shrink-0 text-xs text-muted-foreground sm:w-24 sm:text-sm">
-								{new Date(exp.spent_at).toLocaleDateString(
-									'fr-FR'
-								)}
-							</span>
-							<span className="min-w-0 flex-1 truncate">
-								{exp.label}
-							</span>
-							<span className="shrink-0 whitespace-nowrap font-medium">
-								{formatEuro(Number(exp.amount))}
-							</span>
-							<ExpenseDevis
-								file={devisByExpense.get(exp.id)}
-								onUpload={(f) =>
-									uploadFile.mutate({
-										kind: 'devis',
-										file: f,
-										expenseId: exp.id,
-									})
-								}
-								onDelete={(f) => deleteFile.mutate(f)}
-							/>
-							<Button
-								variant="ghost"
-								size="icon"
-								className="h-7 w-7 shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
-								onClick={() => deleteExpense.mutate(exp.id)}
-								aria-label={`Supprimer la dépense : ${exp.label}`}
-							>
-								<Trash2 className="h-4 w-4" />
-							</Button>
-						</li>
-					))}
-				</ul>
-			) : (
-				<p className="text-sm text-muted-foreground">
-					Aucune dépense. Ajoutez vos dépenses pour suivre le budget.
-				</p>
+			{/* Achats par tâche (lecture seule ; édition sur la page tâche) */}
+			{tasksWithLines.length > 0 && (
+				<div className="space-y-2">
+					<h3 className="text-sm font-medium">Achats par tâche</h3>
+					<ul className="divide-y rounded-md border">
+						{tasksWithLines.map((task) => {
+							const totals = byTask.get(task.id)!;
+							return (
+								<li key={task.id}>
+									<NavLink
+										to={`/properties/${propertyId}/projects/${projectId}/tasks/${task.id}`}
+										className="flex items-center justify-between gap-3 px-3 py-2 text-sm hover:bg-accent"
+									>
+										<span className="min-w-0 truncate">
+											{task.label}
+										</span>
+										<span className="flex shrink-0 items-center gap-2 text-muted-foreground">
+											<span className="hidden sm:inline">
+												prévu{' '}
+												{formatEuro(totals.planned)} ·
+												payé {formatEuro(totals.paid)}
+											</span>
+											<ChevronRight className="h-4 w-4" />
+										</span>
+									</NavLink>
+								</li>
+							);
+						})}
+					</ul>
+				</div>
 			)}
 
-			<form
-					onSubmit={addRow}
-					className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-2"
-				>
-				<div className="space-y-1">
-					<Label htmlFor="exp-date">Date</Label>
-					<Input
-						id="exp-date"
-						type="date"
-						value={spentAt}
-						onChange={(e) => setSpentAt(e.target.value)}
-						className="w-full sm:w-40"
-					/>
-				</div>
-				<div className="min-w-[160px] flex-1 space-y-1">
-					<Label htmlFor="exp-label">Libellé</Label>
-					<Input
-						id="exp-label"
-						value={label}
-						onChange={(e) => setLabel(e.target.value)}
-						placeholder="Ex : Acompte carreleur"
-					/>
-				</div>
-				<div className="space-y-1">
-					<Label htmlFor="exp-amount">Montant (€)</Label>
-					<Input
-						id="exp-amount"
-						type="number"
-						min="0"
-						step="0.01"
-						value={amount}
-						onChange={(e) => setAmount(e.target.value)}
-						className="w-full sm:w-32"
-						placeholder="0,00"
-					/>
-				</div>
-				<Button
-						type="submit"
-						disabled={addExpense.isPending}
-						className="w-full sm:w-auto"
-					>
-						{addExpense.isPending ? (
-							<Loader2 className="mr-2 h-4 w-4 animate-spin" />
-						) : (
-							<Plus className="mr-2 h-4 w-4" />
-						)}
-						Ajouter
-					</Button>
-			</form>
+			{/* Dépenses projet (hors tâche) — éditables ici */}
+			<div className="space-y-2">
+				<h3 className="text-sm font-medium">
+					Dépenses projet (hors tâche)
+				</h3>
+				<TaskBudgetLines
+					projectId={projectId}
+					propertyId={propertyId}
+					taskId={null}
+				/>
+			</div>
 		</div>
 	);
 }

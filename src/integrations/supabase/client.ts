@@ -469,55 +469,6 @@ export const deleteBudgetLine = async (id: string) => {
 };
 
 /**
- * Récupère les dépenses d'un projet (plus récentes d'abord)
- * @throws {Error} Si une erreur survient
- */
-export const getProjectExpenses = async (projectId: string) => {
-	const { data, error } = await supabase
-		.from('project_expenses')
-		.select('*')
-		.eq('project_id', projectId)
-		.order('spent_at', { ascending: false })
-		.order('created_at', { ascending: false });
-
-	if (error) throw error;
-
-	return data || [];
-};
-
-/**
- * Crée une dépense dans un projet
- * @throws {Error} Si une erreur survient
- */
-export const createProjectExpense = async (
-	projectId: string,
-	expense: { label: string; amount: number; spent_at?: string }
-) => {
-	const { data, error } = await supabase
-		.from('project_expenses')
-		.insert([{ project_id: projectId, ...expense }])
-		.select()
-		.single();
-
-	if (error) throw error;
-
-	return data;
-};
-
-/**
- * Supprime une dépense
- * @throws {Error} Si une erreur survient
- */
-export const deleteProjectExpense = async (id: string) => {
-	const { error } = await supabase
-		.from('project_expenses')
-		.delete()
-		.eq('id', id);
-
-	if (error) throw error;
-};
-
-/**
  * Fichiers de projet (photos / devis) — octets dans Storage, métadonnées en table.
  */
 const FILES_BUCKET = 'project-files';
@@ -690,12 +641,4 @@ export const getAllProjects = async () => {
 export const reorderProjects = async (ids: string[]) => {
 	const { error } = await supabase.rpc('reorder_projects', { p_ids: ids });
 	if (error) throw error;
-};
-
-export const getAllExpenses = async () => {
-	const { data, error } = await supabase
-		.from('project_expenses')
-		.select('amount');
-	if (error) throw error;
-	return data || [];
 };

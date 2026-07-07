@@ -35,11 +35,10 @@ import { useMutation } from '@tanstack/react-query';
 import DeleteModal from '@/components/DeleteModal';
 import ProjectBudget from '@/components/project/ProjectBudget';
 import ProjectPhotos from '@/components/project/ProjectPhotos';
-import { useProjectExpenses } from '@/hooks/useProjectExpenses';
+import { useBudgetLines } from '@/hooks/useBudgetLines';
 import { formatEuro } from '@/lib/utils';
 import type { ProjectStatus } from '@/types/Project';
 import type { ProjectTask } from '@/types/ProjectTask';
-import type { ProjectExpense } from '@/types/ProjectExpense';
 import { STATUS_LABELS } from '@/lib/projectStatus';
 
 export default function ProjectPage() {
@@ -57,7 +56,7 @@ export default function ProjectPage() {
 		error: projectError,
 	} = useProject(projectId ?? '');
 	const { data: tasksData } = useProjectTasks(projectId ?? '');
-	const { data: expensesData } = useProjectExpenses(projectId ?? '');
+	const { data: budgetLines } = useBudgetLines(projectId ?? '');
 
 	const { mutate: deleteProjectMutation, isPending: isDeletingProject } =
 		useMutation({
@@ -128,8 +127,11 @@ export default function ProjectPage() {
 	const totalCount = tasks.length;
 	const pct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
 
-	const expenses = (expensesData ?? []) as ProjectExpense[];
-	const spent = expenses.reduce((sum, e) => sum + Number(e.amount), 0);
+	// Payé = Σ des montants payés des lignes de budget (tâches + projet).
+	const spent = budgetLines.reduce(
+		(sum, l) => sum + Number(l.paid_amount ?? 0),
+		0
+	);
 	const budgetValue = project.budget == null ? null : Number(project.budget);
 	const remaining = budgetValue != null ? budgetValue - spent : null;
 
@@ -269,6 +271,7 @@ export default function ProjectPage() {
 						<TabsContent value="budget" className="pt-4">
 							<ProjectBudget
 								projectId={project.id}
+								propertyId={property.id}
 								budget={project.budget}
 							/>
 						</TabsContent>
