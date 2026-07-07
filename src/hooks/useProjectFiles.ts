@@ -27,7 +27,6 @@ export const useProjectFileMutations = (projectId: string) => {
 		mutationFn: (args: {
 			kind: ProjectFileKind;
 			file: File;
-			expenseId?: string | null;
 			taskId?: string | null;
 			budgetLineId?: string | null;
 		}) => uploadProjectFile({ projectId, ...args }),

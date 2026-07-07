@@ -1,10 +1,16 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
 	useBudgetLines,
 	useBudgetLineMutations,
 	type BudgetLineInput,
 } from '@/hooks/useBudgetLines';
+import {
+	useProjectFiles,
+	useProjectFileMutations,
+} from '@/hooks/useProjectFiles';
+import { getProjectFileUrl } from '@/integrations/supabase/client';
 import type { BudgetLine } from '@/types/BudgetLine';
+import type { ProjectFile } from '@/types/ProjectFile';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatEuro } from '@/lib/utils';
@@ -15,7 +21,75 @@ import {
 	Plus,
 	Loader2,
 	Check,
+	Paperclip,
 } from 'lucide-react';
+
+/** Pièce jointe « devis/facture » d'une ligne (upload / ouvrir / supprimer). */
+function LineDevis({
+	file,
+	onUpload,
+	onDelete,
+}: {
+	file?: ProjectFile;
+	onUpload: (f: File) => void;
+	onDelete: (f: ProjectFile) => void;
+}) {
+	const ref = useRef<HTMLInputElement>(null);
+	const open = async () => {
+		if (!file) return;
+		const url = await getProjectFileUrl(file.path);
+		window.open(url, '_blank', 'noopener');
+	};
+	return (
+		<span className="flex shrink-0 items-center">
+			<input
+				ref={ref}
+				type="file"
+				accept="image/*,application/pdf"
+				className="hidden"
+				onChange={(e) => {
+					const f = e.target.files?.[0];
+					if (f) onUpload(f);
+					e.target.value = '';
+				}}
+			/>
+			{file ? (
+				<>
+					<Button
+						variant="ghost"
+						size="sm"
+						className="h-8 gap-1 px-2"
+						onClick={open}
+						title={file.name}
+					>
+						<Paperclip className="h-3.5 w-3.5" />
+						<span className="hidden sm:inline">devis</span>
+					</Button>
+					<Button
+						variant="ghost"
+						size="icon"
+						className="h-8 w-8"
+						onClick={() => onDelete(file)}
+						aria-label="Supprimer le devis"
+					>
+						<Trash2 className="h-4 w-4" />
+					</Button>
+				</>
+			) : (
+				<Button
+					variant="ghost"
+					size="icon"
+					className="h-8 w-8 text-muted-foreground"
+					onClick={() => ref.current?.click()}
+					aria-label="Joindre un devis/facture"
+					title="Joindre un devis/facture"
+				>
+					<Paperclip className="h-4 w-4" />
+				</Button>
+			)}
+		</span>
+	);
+}
 
 const parseAmount = (s: string): number | null => {
 	const t = s.trim().replace(',', '.');
@@ -125,12 +199,18 @@ function LineFields({
 /** Ligne en lecture. */
 function LineRow({
 	line,
+	devisFile,
 	onEdit,
 	onDelete,
+	onUploadDevis,
+	onDeleteDevis,
 }: {
 	line: BudgetLine;
+	devisFile?: ProjectFile;
 	onEdit: () => void;
 	onDelete: () => void;
+	onUploadDevis: (f: File) => void;
+	onDeleteDevis: (f: ProjectFile) => void;
 }) {
 	const paid = line.paid_amount != null;
 	return (
@@ -164,6 +244,11 @@ function LineRow({
 					)}
 				</p>
 			</div>
+			<LineDevis
+				file={devisFile}
+				onUpload={onUploadDevis}
+				onDelete={onDeleteDevis}
+			/>
 			<Button
 				variant="ghost"
 				size="icon"
@@ -204,7 +289,17 @@ export default function TaskBudgetLines({
 		projectId,
 		propertyId
 	);
+	const { data: filesData } = useProjectFiles(projectId);
+	const { uploadFile, deleteFile } = useProjectFileMutations(projectId);
 	const [editingId, setEditingId] = useState<string | null>(null);
+
+	// Devis/facture rattachés aux lignes (kind='devis'), indexés par ligne.
+	const devisByLine = new Map<string, ProjectFile>();
+	((filesData ?? []) as ProjectFile[]).forEach((f) => {
+		if (f.kind === 'devis' && f.budget_line_id) {
+			devisByLine.set(f.budget_line_id, f);
+		}
+	});
 
 	const lines = allLines.filter((l) => l.task_id === taskId);
 	const totalPlanned = lines.reduce(
@@ -255,8 +350,19 @@ export default function TaskBudgetLines({
 							<LineRow
 								key={line.id}
 								line={line}
+								devisFile={devisByLine.get(line.id)}
 								onEdit={() => setEditingId(line.id)}
 								onDelete={() => deleteLine.mutate(line.id)}
+								onUploadDevis={(f) =>
+									uploadFile.mutate({
+										kind: 'devis',
+										file: f,
+										budgetLineId: line.id,
+									})
+								}
+								onDeleteDevis={(file) =>
+									deleteFile.mutate(file)
+								}
 							/>
 						)
 					)}

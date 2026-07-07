@@ -498,16 +498,14 @@ export const getProjectFiles = async (projectId: string) => {
  */
 export const uploadProjectFile = async ({
 	projectId,
-	expenseId,
 	taskId,
 	budgetLineId,
 	kind,
 	file,
 }: {
 	projectId: string;
-	expenseId?: string | null;
 	// taskId : photo rattachée à une tâche ; budgetLineId : devis/facture d'une
-	// ligne de budget (cf. ADR-007). Optionnels, rétrocompatibles.
+	// ligne de budget (cf. ADR-007). Optionnels.
 	taskId?: string | null;
 	budgetLineId?: string | null;
 	kind: ProjectFileKind;
@@ -517,9 +515,7 @@ export const uploadProjectFile = async ({
 	const body = isImage ? await compressImage(file) : file;
 
 	const folder =
-		kind === 'devis' && expenseId
-			? `${projectId}/expenses/${expenseId}`
-			: `${projectId}/photos`;
+		kind === 'devis' ? `${projectId}/devis` : `${projectId}/photos`;
 	const path = `${folder}/${crypto.randomUUID()}-${slugifyFileName(file.name)}`;
 
 	const { error: uploadError } = await supabase.storage
@@ -536,7 +532,6 @@ export const uploadProjectFile = async ({
 		.insert([
 			{
 				project_id: projectId,
-				expense_id: expenseId ?? null,
 				task_id: taskId ?? null,
 				budget_line_id: budgetLineId ?? null,
 				kind,
