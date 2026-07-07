@@ -34,7 +34,7 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import DeleteModal from '@/components/DeleteModal';
 import ProjectBudget from '@/components/project/ProjectBudget';
-import ProjectPhotos from '@/components/project/ProjectPhotos';
+import ProjectPhotosByTask from '@/components/project/ProjectPhotosByTask';
 import { useBudgetLines } from '@/hooks/useBudgetLines';
 import { formatEuro } from '@/lib/utils';
 import type { ProjectStatus } from '@/types/Project';
@@ -276,7 +276,7 @@ export default function ProjectPage() {
 							/>
 						</TabsContent>
 						<TabsContent value="files" className="pt-4">
-							<ProjectPhotos projectId={project.id} />
+							<ProjectPhotosByTask projectId={project.id} />
 						</TabsContent>
 						<TabsContent value="infos" className="pt-4">
 							<Card>
