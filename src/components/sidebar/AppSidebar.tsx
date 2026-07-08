@@ -98,6 +98,9 @@ export default function AppSidebar() {
 							<LogOut />
 						</Button>
 					</Form>
+					<p className="px-2 text-center text-xs text-muted-foreground">
+						v{__APP_VERSION__}
+					</p>
 				</SidebarFooter>
 			</Sidebar>
 		</>
