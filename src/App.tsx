@@ -8,6 +8,7 @@ import { action as logoutAction } from './pages/Logout.tsx';
 import { AuthProvider } from './components/AuthProvider.tsx';
 import Auth, { action as authAction } from './pages/Auth.tsx';
 import { Toaster } from './components/ui/sonner.tsx';
+import UpdateBanner from './components/UpdateBanner.tsx';
 import NewPropertyPage from './pages/properties/NewProperty.tsx';
 import ErrorPage from './pages/ErrorPage.tsx';
 import EditPropertyPage from './pages/properties/EditProperty.tsx';
@@ -139,6 +140,7 @@ export default function App() {
 		<QueryClientProvider client={queryClient}>
 			<AuthProvider>
 				<RouterProvider router={router} />
+				<UpdateBanner />
 				<Toaster />
 			</AuthProvider>
 		</QueryClientProvider>

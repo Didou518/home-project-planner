@@ -17,7 +17,10 @@ function describeError(error: unknown): { detail: string; stack?: string } {
 		};
 	}
 	if (error instanceof Error) {
-		return { detail: `${error.name}: ${error.message}`, stack: error.stack };
+		return {
+			detail: `${error.name}: ${error.message}`,
+			stack: error.stack,
+		};
 	}
 	try {
 		return { detail: JSON.stringify(error) };
@@ -63,6 +66,8 @@ export default function ErrorPage() {
 							Détails techniques
 						</summary>
 						<pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted p-3 text-xs">
+							Version : {__APP_VERSION__}
+							{'\n'}
 							{detail}
 							{stack ? `\n\n${stack}` : ''}
 						</pre>
